@@ -5,6 +5,7 @@
 [![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4)](public/manifest.json)
 [![Local inference](https://img.shields.io/badge/inference-100%25%20local-7CB342)](#privacy-and-offline-operation)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/sah-ban/LocalLens?label=download)](https://github.com/sah-ban/LocalLens/releases/latest)
 
 LocalLens is an open-source browser extension that automatically analyzes images on webpages and places an **AI**, **Real**, or **Uncertain** confidence badge beside each result. The image classifier runs inside the browser with ONNX Runtime WebAssembly: webpage images, predictions, and browsing history are never sent to an inference API.
 
@@ -21,6 +22,19 @@ Built for [POIDH Arbitrum bounty #323](https://poidh.xyz/arbitrum/bounty/323).
 - Uses a configurable threshold, with `65%` as the default required by the bounty.
 - Includes a local evaluation lab and reproducible public-dataset download scripts.
 - Contains no telemetry, analytics, account system, inference server, or external API key.
+
+## Download
+
+Download the ready-to-install extension from the [latest GitHub release](https://github.com/sah-ban/LocalLens/releases/latest).
+
+1. Under **Assets**, download `LocalLens-v0.1.0.zip` (not GitHub's automatically generated source archives).
+2. Extract the ZIP to a permanent folder.
+3. Open `chrome://extensions` in Chrome or `brave://extensions` in Brave.
+4. Enable **Developer mode**.
+5. Select **Load unpacked** and choose the extracted folder.
+6. On the LocalLens setup page, select **Download detector** and leave the page open while the model is downloaded and verified.
+
+Chrome and Brave cannot load the release ZIP directly; it must be extracted first.
 
 ## Install from source
 
