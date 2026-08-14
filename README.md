@@ -1,148 +1,176 @@
-# LocalLens — local AI image detection for Chrome
+# LocalLens
 
-LocalLens is a native Manifest V3 extension that automatically checks webpage images for signs of AI generation. Inference runs inside Chrome with WebAssembly. Images, predictions, and browsing history are never uploaded.
+**Private, on-device AI image detection for Chrome and Brave.**
 
-This project targets [POIDH Arbitrum bounty #323](https://poidh.xyz/arbitrum/bounty/323): at least 75.0% balanced accuracy at a 65% AI-confidence threshold, with no inference server or external API.
+[![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4)](public/manifest.json)
+[![Local inference](https://img.shields.io/badge/inference-100%25%20local-7CB342)](#privacy-and-offline-operation)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## What it does
+LocalLens is an open-source browser extension that automatically analyzes images on webpages and places an **AI**, **Real**, or **Uncertain** confidence badge beside each result. The image classifier runs inside the browser with ONNX Runtime WebAssembly: webpage images, predictions, and browsing history are never sent to an inference API.
 
-- Observes visible and lazy-loaded images on ordinary webpages.
-- Shows an `AI`, `Real`, or `Uncertain` badge and confidence score on every successfully analyzed image.
-- Runs a SigLIP binary classifier locally in an offscreen extension document.
-- Combines a whole-image classifier score with explicit generator metadata when present.
-- Prioritizes images in the viewport and reuses results for duplicate image URLs on the same page.
-- Uses the deterministic, single-threaded ONNX Runtime WebAssembly backend.
-- Detects explicit generator metadata from Stable Diffusion, AUTOMATIC1111, ComfyUI, Midjourney, DALL·E, InvokeAI, Fooocus, and NovelAI.
-- Downloads a single immutable model revision during setup, verifies its SHA-256 digest, and stores it in Chrome Cache Storage.
-- Reads weights only from that cache during inference. The detector works after internet access is disabled.
+Built for [POIDH Arbitrum bounty #323](https://poidh.xyz/arbitrum/bounty/323).
 
-## Build from source
+## Highlights
 
-Prerequisites: Node.js 20+ and npm 10+.
+- Scans visible and lazy-loaded images on ordinary webpages, including Google Images and X/Twitter.
+- Runs inference entirely inside a Manifest V3 offscreen document.
+- Downloads the detector once, verifies its SHA-256 digest, and stores it in browser Cache Storage.
+- Continues working offline after setup; model weights are never fetched during normal inference.
+- Prioritizes viewport images and reuses results for duplicate URLs on the same page.
+- Detects explicit generator metadata from Stable Diffusion, AUTOMATIC1111, ComfyUI, Midjourney, DALL-E, InvokeAI, Fooocus, and NovelAI.
+- Uses a configurable threshold, with `65%` as the default required by the bounty.
+- Includes a local evaluation lab and reproducible public-dataset download scripts.
+- Contains no telemetry, analytics, account system, inference server, or external API key.
+
+## Install from source
+
+Requirements: Node.js 20+ and npm 10+.
 
 ```bash
-git clone <your-repository-url>
-cd ai-detector-extension
+git clone https://github.com/sah-ban/LocalLens.git
+cd LocalLens
 npm ci
 npm run check
 ```
 
-The reproducible unpacked extension is written to `dist/`. Model weights are deliberately not part of the build output; the extension performs the one permitted setup download.
+`npm run check` performs the strict TypeScript check, unit tests, and production build. The unpacked extension is written to `dist/`.
 
-## Install in Chrome
+### Chrome
 
-1. Run `npm ci && npm run build`.
-2. Open `chrome://extensions`.
-3. Enable **Developer mode**.
-4. Choose **Load unpacked** and select the generated `dist` directory.
-5. The setup screen opens automatically. Select **Download detector** and keep it open while the ~328 MiB download is verified.
-6. Visit or reload a normal webpage. Qualifying images receive confidence badges automatically.
+1. Open `chrome://extensions`.
+2. Enable **Developer mode**.
+3. Select **Load unpacked** and choose the generated `dist` directory.
+4. On the setup page, select **Download detector** and leave the page open while the model is downloaded and verified.
+5. Visit or reload a webpage containing images.
 
-The first inference initializes the model and can take several seconds. Badges display **Loading detector** during this one-time initialization; later images reuse the same in-memory session. Each new image requires one local model pass.
+### Brave
 
-## Offline verification
+Follow the same steps at `brave://extensions`. Brave uses the same Chromium Manifest V3 extension format.
 
-After setup:
+The model is approximately 328 MiB. Its first download and the first inference can take time on slower hardware; subsequent scans reuse the cached model and in-memory session.
 
-1. Close the setup page and wait for one image to finish analyzing.
-2. Disable the network connection (or use Chrome DevTools' **Offline** mode).
-3. Open a page whose images are locally available/cached, or a local test page.
-4. Reload it and confirm confidence badges still appear.
+## Using LocalLens
 
-At runtime, the offscreen detector opens the pinned model URL only as a key in Cache Storage; it does not issue a model request. Removing the detector in settings deletes that cache entry.
+After setup, LocalLens analyzes qualifying webpage images automatically. Each badge reports one of three states:
 
-## Evaluation behavior
+- **AI**: the AI score meets the configured threshold.
+- **Real**: the model favors the non-AI class.
+- **Uncertain**: the result is below the configured AI threshold and is not presented as a confident AI determination.
 
-The default threshold is exactly `0.65`, matching the bounty. Scores from `0.36` through `0.649999…` are shown as uncertain rather than silently forced into a class. For the bounty's binary scoring, an image counts as AI-generated when `aiScore >= 0.65`; all other images count as non-AI. The popup reports page-level counts.
+Select the extension icon to see page totals or open **Settings** to change the threshold, manage the cached detector, and access the evaluation lab.
 
-Settings includes a fully local **evaluation lab**. Select a dataset root with `real/` and `ai/` subdirectories and it reports AI recall, real recall, and balanced accuracy at the required threshold. The lab can optionally download a pinned 24.4 MB Community Forensics research model and compare production, raw research-model performance, five-fold calibrated performance, and a five-fold tuned ensemble. Research inference and downloaded weights remain evaluation-only; normal webpage scans continue to use the production detector. Scores are cached locally so an interrupted or repeated benchmark does not rerun finished images. Use data outside either model's training set; testing on training data is not meaningful evidence.
+## Privacy and offline operation
 
-To prepare a balanced 200-image public test sample automatically:
+LocalLens has a deliberately small data flow:
 
-```bash
-npm run benchmark:download
+```text
+webpage image
+    -> extension service worker
+    -> offscreen document
+    -> locally cached ONNX model (WebAssembly)
+    -> confidence badge on the original page
 ```
 
-This creates the ignored `benchmark-data/real` and `benchmark-data/ai` directories from the MIT-licensed test split of [`julienlucas/midjourney-dalle-sd-dataset`](https://huggingface.co/datasets/julienlucas/midjourney-dalle-sd-dataset). Select the `benchmark-data` directory in the evaluation lab. Change the sample size with `npm run benchmark:download -- --per-class=250`.
+During setup, the user explicitly downloads one pinned model file from Hugging Face. LocalLens verifies the exact byte count and SHA-256 digest before accepting it. At runtime, the model URL is used only as the key for a local Cache Storage lookup; normal inference does not download weights or upload images.
 
-After choosing a challenger on that dataset, download a separate provenance-backed validation sample:
+To verify offline operation:
+
+1. Complete setup and allow one image to finish analyzing.
+2. Disable the network connection or select **Offline** in browser DevTools.
+3. Open a locally available or browser-cached page containing images.
+4. Confirm that LocalLens still produces confidence badges.
+
+Removing the detector from Settings deletes its Cache Storage entry.
+
+## Threshold and evaluation
+
+The default AI decision threshold is exactly `0.65`. For binary evaluation, an image is counted as AI-generated when `aiScore >= 0.65`; every other image is counted as non-AI. Balanced accuracy is the mean of AI recall and real recall.
+
+The Settings page includes a fully local **Evaluation lab**. Choose a directory with this structure:
+
+```text
+dataset/
+  ai/
+  real/
+```
+
+The lab reports balanced accuracy, AI recall, and real recall. Scores are cached locally so interrupted evaluations can resume without rerunning completed images.
+
+Two reproducible test-data helpers are included:
 
 ```bash
+# Balanced Midjourney/real public test sample
+npm run benchmark:download
+
+# Generator-stratified independent test sample
 npm run benchmark:download:curated
 ```
 
-This creates `benchmark-curated-data/real` and `benchmark-curated-data/ai` from a pinned shard of the Apache-2.0, test-only [`TheKernel01/AIGC-Detection-Benchmark`](https://huggingface.co/datasets/TheKernel01/AIGC-Detection-Benchmark). The 100 AI images are stratified across 16 explicitly named generators, including ADM, DALL-E 2, GLIDE, Midjourney, Stable Diffusion 1.4/1.5, SDXL, and Wukong. Generator 16 is excluded because its dataset-card description conflicts with its binary label. Change the sample size with `npm run benchmark:download:curated -- --per-class=160` (16-180 supported). Once this dataset is used to select or calibrate a contender, it becomes development data; freeze the contender and validate it on a new independent source before promotion.
+The first command uses the MIT-licensed test split of [`julienlucas/midjourney-dalle-sd-dataset`](https://huggingface.co/datasets/julienlucas/midjourney-dalle-sd-dataset). The second uses a pinned test shard of the Apache-2.0 [`TheKernel01/AIGC-Detection-Benchmark`](https://huggingface.co/datasets/TheKernel01/AIGC-Detection-Benchmark), stratified across 16 named generators.
 
-The public model card reports 99.23% accuracy on its own held-out split, but that is not evidence of performance on the bounty's private, web-realistic benchmark. AI-image detection is distribution-sensitive; the 75% bounty result must be established by the maintainers' evaluation.
+The lab also supports an explicitly downloaded, evaluation-only Community Forensics research model. It never replaces the production detector or participates in normal webpage scans. AI-image detection is distribution-sensitive, so the repository provides reproducible measurements rather than presenting upstream model-card accuracy as a guaranteed result on unseen images.
 
-## Model and integrity
+## Model integrity
 
-- Upstream model: [`Ateeqq/ai-vs-human-image-detector`](https://huggingface.co/Ateeqq/ai-vs-human-image-detector)
-- Browser ONNX export: [`Skarn55/ai_detection`](https://huggingface.co/Skarn55/ai_detection)
-- Pinned revision: `6be09e76c75bc31b82fca83c0ad6ad7153e78c97`
-- File: `siglip_model.onnx`
-- Exact size: `343469739` bytes
-- SHA-256: `833aca871660f97422cab0fbd365c36fd2b1226e97c30ca31c95a08391e64124`
-- Input: RGB float32 `[1, 3, 224, 224]`, normalized from `[0, 255]` to `[-1, 1]`
-- Output: logits `[ai, human]`
-- Weight license: Apache-2.0
+Production detector:
 
-Evaluation-only research model:
+| Property | Value |
+| --- | --- |
+| Upstream model | [`Ateeqq/ai-vs-human-image-detector`](https://huggingface.co/Ateeqq/ai-vs-human-image-detector) |
+| Browser ONNX export | [`Skarn55/ai_detection`](https://huggingface.co/Skarn55/ai_detection) |
+| Pinned revision | `6be09e76c75bc31b82fca83c0ad6ad7153e78c97` |
+| File | `siglip_model.onnx` |
+| Exact size | `343469739` bytes |
+| SHA-256 | `833aca871660f97422cab0fbd365c36fd2b1226e97c30ca31c95a08391e64124` |
+| Input | RGB float32 `[1, 3, 224, 224]`, normalized to `[-1, 1]` |
+| Output | Logits `[AI, human]` |
+| Weight license | Apache-2.0 |
 
-- Research project: [`JeongsooP/Community-Forensics`](https://github.com/JeongsooP/Community-Forensics)
-- Browser export: [`onnx-community/CommunityForensics-DeepfakeDet-ViT-ONNX`](https://huggingface.co/onnx-community/CommunityForensics-DeepfakeDet-ViT-ONNX)
-- Pinned revision: `f9fc6516b37cd7d1bec3b94847b3682ce97249f0`
-- File: `onnx/model_q4.onnx`
-- Exact size: `24416892` bytes
-- SHA-256: `263c46052167a15b981848465b8adb9f28dbd1f9ad8ecf8157cb05d876f7091b`
-- Input: RGB float32 `[1, 3, 384, 384]`, official ImageNet normalization after resizing the shorter side to 440 and center-cropping to 384
-- Output: logits `[real, fake]`
-- License: MIT
+Evaluation-only research detector:
 
-The research model is not part of the extension bundle and is never used by ordinary webpage scans. It is downloaded only after the explicit **Download research model** action in the evaluation lab.
+| Property | Value |
+| --- | --- |
+| Research project | [`JeongsooP/Community-Forensics`](https://github.com/JeongsooP/Community-Forensics) |
+| Browser ONNX export | [`onnx-community/CommunityForensics-DeepfakeDet-ViT-ONNX`](https://huggingface.co/onnx-community/CommunityForensics-DeepfakeDet-ViT-ONNX) |
+| Pinned revision | `f9fc6516b37cd7d1bec3b94847b3682ce97249f0` |
+| File | `onnx/model_q4.onnx` |
+| Exact size | `24416892` bytes |
+| SHA-256 | `263c46052167a15b981848465b8adb9f28dbd1f9ad8ecf8157cb05d876f7091b` |
+| Input | RGB float32 `[1, 3, 384, 384]`, official ImageNet normalization |
+| Output | Logits `[real, fake]` |
+| License | MIT |
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for dependency and model attribution.
 
-## Architecture
+## Permissions
 
-```text
-webpage <img> elements
-  │  URL + request id (extension messaging)
-  ▼
-MV3 service worker ── checks setup + threshold
-  │
-  ▼
-offscreen document ── fetch displayed image ── metadata scan
-  │
-  ├─ Cache Storage (pinned ONNX weights; local reads only)
-  └─ ONNX Runtime WebAssembly
-  │
-  ▼
-content script ── confidence badge beside the original image
-```
-
-The broad `<all_urls>` host permission is necessary to read pixels from images already displayed across arbitrary sites. It is not used to send images to a service. The only non-page asset request is the user-initiated model download from Hugging Face during setup.
+The extension requests `<all_urls>` because a content script must discover images on arbitrary sites and the extension must read the pixels of images already displayed by those sites. This permission is not used to transmit webpage data. Model setup is the only extension-initiated network operation unrelated to a page image.
 
 ## Development
 
 ```bash
-npm run typecheck  # strict TypeScript check
-npm test           # threshold and probability unit tests
-npm run build      # deterministic production bundle
-npm run dev        # rebuild on source changes
+npm run typecheck  # Strict TypeScript validation
+npm test           # Threshold, probability, and model-contract tests
+npm run build      # Reproducible production bundle
+npm run dev        # Rebuild when source files change
 ```
 
-Maintainers can additionally validate a downloaded ONNX artifact with `npm run validate:model -- path/to/siglip_model.onnx`.
+Validate a downloaded ONNX artifact with:
 
-Reload the unpacked extension in `chrome://extensions` after a development rebuild. Source maps are included to make an evaluator's audit straightforward.
+```bash
+npm run validate:model -- path/to/model.onnx
+```
+
+Reload the unpacked extension after rebuilding. Source maps are included so reviewers can audit the generated bundle.
 
 ## Known limitations
 
-- Blob URLs are converted to data URLs in the webpage before local analysis. Images inaccessible due to authentication or browser policy are skipped.
-- Images smaller than 96×96 CSS/natural pixels are ignored to avoid icons, tracking pixels, and unreliable model inputs.
-- The model can be confidently wrong, especially after severe resizing/compression or on generators outside its training distribution. Badges are forensic signals, not proof.
-- The first model initialization requires substantial memory because the float32 ONNX file is ~328 MiB.
+- AI-image detection is probabilistic. A badge is a forensic signal, not proof of an image's origin.
+- Severe resizing, compression, editing, screenshots, or generators outside the training distribution can reduce accuracy.
+- Blob URLs are converted to data URLs before local analysis. Images inaccessible because of authentication or browser policy are skipped.
+- Images smaller than 96 x 96 CSS or natural pixels are ignored to avoid icons, tracking pixels, and unreliable inputs.
+- The first model initialization requires substantial memory because the production ONNX model is approximately 328 MiB.
 
 ## License
 
-Extension source is released under the [MIT License](LICENSE). Model weights remain under their upstream Apache-2.0 license and are downloaded separately by the user.
+LocalLens extension source is released under the [MIT License](LICENSE). Downloaded model weights remain under their respective upstream licenses.
