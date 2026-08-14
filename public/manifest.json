@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "LocalLens — AI Image Detector",
+  "short_name": "LocalLens",
+  "version": "0.1.0",
+  "description": "Detect AI-generated images entirely inside your browser.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "offscreen"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "LocalLens"
+  },
+  "options_page": "setup.html",
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}

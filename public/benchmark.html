@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LocalLens evaluation lab</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="lab.css">
+</head>
+<body class="setup">
+  <main>
+    <header class="brand"><span class="mark">L</span><div><h1>Evaluation lab</h1><p>Measure before submitting</p></div></header>
+    <section class="hero lab-hero">
+      <span class="eyebrow">LOCAL BENCHMARK</span>
+      <h2>Test the detector, not the promise.</h2>
+      <p>Select a dataset root containing <code>real/</code> and <code>ai/</code> folders. Every file stays on this device and runs through browser-local inference.</p>
+    </section>
+    <section class="card candidate-card">
+      <div>
+        <strong>Community Forensics research detector</strong>
+        <p>Evaluation only - pinned 24.4 MB Q4 ONNX model trained across thousands of generators.</p>
+      </div>
+      <button id="candidate-button" class="secondary candidate-button" type="button">Download research model</button>
+    </section>
+    <div class="progress-track candidate-track"><div id="candidate-progress"></div></div>
+    <div class="progress-row"><span id="candidate-status">Research model not downloaded</span><span>MIT licensed</span></div>
+    <section class="card lab-picker">
+      <div><strong>Labeled image directory</strong><p>Recognized labels: real, human, authentic, ai, fake, generated, synthetic</p></div>
+      <label class="primary file-button">Choose dataset<input id="dataset" type="file" accept="image/*" webkitdirectory multiple></label>
+    </section>
+    <div class="progress-track"><div id="benchmark-progress"></div></div>
+    <div class="progress-row"><span id="benchmark-status">No dataset selected</span><span id="benchmark-count">0 / 0</span></div>
+    <button id="run-benchmark" class="primary" title="Select a dataset and download the research model first." disabled>Choose a labeled dataset first</button>
+    <p id="benchmark-error" class="error" role="alert"></p>
+    <section id="results" class="results hidden">
+      <div class="result-card">
+        <span>PRODUCTION</span><strong id="production-balanced">-</strong><p>balanced accuracy</p>
+        <dl><div><dt>AI recall</dt><dd id="production-ai">-</dd></div><div><dt>Real recall</dt><dd id="production-real">-</dd></div></dl>
+      </div>
+      <div class="result-card">
+        <span>RESEARCH MODEL</span><strong id="candidate-balanced">-</strong><p>balanced accuracy at 65%</p>
+        <dl><div><dt>AI recall</dt><dd id="candidate-ai">-</dd></div><div><dt>Real recall</dt><dd id="candidate-real">-</dd></div></dl>
+      </div>
+      <div class="result-card">
+        <span>5-FOLD CALIBRATED MODEL</span><strong id="calibrated-balanced">-</strong><p>held-out balanced accuracy</p>
+        <dl><div><dt>AI recall</dt><dd id="calibrated-ai">-</dd></div><div><dt>Real recall</dt><dd id="calibrated-real">-</dd></div></dl>
+        <small id="calibrated-config"></small>
+      </div>
+      <div class="result-card featured">
+        <span>5-FOLD TUNED ENSEMBLE</span><strong id="tuned-balanced">-</strong><p>held-out balanced accuracy</p>
+        <dl><div><dt>AI recall</dt><dd id="tuned-ai">-</dd></div><div><dt>Real recall</dt><dd id="tuned-real">-</dd></div></dl>
+        <small id="tuned-config"></small>
+      </div>
+    </section>
+    <section class="settings">
+      <strong>Scoring contract</strong>
+      <p>This screen is for model selection. Five-fold calibration selects each cutoff on four folds and reports only the unseen fifth fold. Any winning configuration must then be frozen and pass a separate independent dataset before production use.</p>
+    </section>
+    <footer><a href="setup.html">Back to settings</a> - No files or results leave this browser</footer>
+  </main>
+  <script src="benchmark.js"></script>
+</body>
+</html>
